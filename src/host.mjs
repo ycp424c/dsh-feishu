@@ -152,10 +152,12 @@ export async function startFeishu(ctx, raw = {}, application = {}, dependencies)
   const status = () => ({ ...metrics, baseVersion, ...extensions.snapshot(), ready: initialized && !suspended && extensions.isReady, activeTasks: bridge.running.size, queuedConversations: bridge.queues.size, pendingApprovals: approvals.size, approvalMode: enabled ? 'feishu-card' : 'disabled', approvalTimeoutMs: config.approvalTimeoutMs, model: `${config.provider}/${config.model}`, maxTurnMs: config.maxTurnMs, conversationMode: bridge.managedReplies ? 'orchestrated' : 'single', progressMode: 'reaction-only', typingMode: 'reaction', groupReplyMode: config.groupReplyInThread ? 'thread' : 'inline', groupThreadAutoReply: config.groupReplyInThread && config.groupThreadAutoReply, capability: 'text-images-files-and-tools', attachmentSupport: true, attachmentLimits: attachments.limits, businessTools: business?.definitions().map(t => t.name) ?? [], businessEnvironment: config.environment ?? null, migratedMemory: Boolean(config.memoryRoot), usageMetadata: true, browserSupport: application.browserSupport ?? null })
   const receive = createMessageReceiver({ config, version, state, bridge, replies, typing, metrics, audit })
 
-  async function api(req, res) {
-    const rejection = ctx.connection.requestRejection(req)
+  async function api(req, res, peer) {
+    const rejection = typeof ctx.connection?.requestRejection === 'function'
+      ? ctx.connection.requestRejection(req)
+      : peer === undefined ? 401 : peer.principal?.kind !== 'owner' ? 403 : undefined
     const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)) }
-    if (rejection !== undefined) return send(rejection, { error: 'unauthorized' })
+    if (rejection !== undefined) return send(rejection, { error: rejection === 403 ? 'forbidden' : 'unauthorized' })
     if (req.url.split('?')[0] === `${apiPrefix}/status` && req.method === 'GET') return send(200, status())
     if (req.url.split('?')[0] === `${apiPrefix}/usage` && req.method === 'GET') {
       try { return send(200, JSON.parse(await readFile(join(config.stateDir, 'usage/report.json'), 'utf8'))) } catch (e) { return send(e.code === 'ENOENT' ? 503 : 500, { error: 'USAGE_REPORT_NOT_READY' }) }
@@ -178,7 +180,7 @@ export async function startFeishu(ctx, raw = {}, application = {}, dependencies)
     }
     return send(405, { error: 'method_not_allowed' })
   }
-  for (const path of [`${apiPrefix}/status`, `${apiPrefix}/probe`, `${apiPrefix}/usage`]) ctx.effect(() => ctx.webServer.register({ kind: 'exact', path, handler: api }), `Feishu authenticated route ${path}`)
+  for (const path of [`${apiPrefix}/status`, `${apiPrefix}/probe`, `${apiPrefix}/usage`]) ctx.effect(() => ctx.webServer.register({ kind: 'exact', path, auth: 'required', handler: api }), `Feishu authenticated route ${path}`)
   ctx.effect(() => stop, 'Feishu channel lifecycle')
   async function startup() {
   await extensions.waitReady(config.extensionTimeoutMs ?? 15000, startupAbort.signal)

@@ -93,3 +93,23 @@ test('an extension can become ready after host activation; loss suspends probes 
   assert.equal((await status()).ready,false);assert.equal((await status()).needsRestart,true)
  }finally{await f.dispose();await rm(dir,{recursive:true,force:true})}
 })
+
+test('status route uses admitted owner peer when connection.requestRejection is removed (0.4.x)',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'feishu-peer-auth-')),f=harness()
+ f.ctx.connection={}
+ try{
+  const runtime=await startFeishu(f.ctx,{appId:'synthetic',workspace:dir,stateDir:dir,provider:'p',model:'m'},{enabled:false},f.deps)
+  await runtime.whenReady
+  const route=f.routes.find(x=>x.path==='/feishu/api/status');assert.ok(route)
+  assert.equal(route.auth,'required')
+  let unauthCode,unauthBody
+  await route.handler({url:route.path,method:'GET'},{writeHead(c){unauthCode=c},end(v){unauthBody=JSON.parse(v)}})
+  assert.equal(unauthCode,401);assert.equal(unauthBody.error,'unauthorized')
+  let guestCode,guestBody
+  await route.handler({url:route.path,method:'GET'},{writeHead(c){guestCode=c},end(v){guestBody=JSON.parse(v)}},{principal:{kind:'guest'}})
+  assert.equal(guestCode,403);assert.equal(guestBody.error,'forbidden')
+  let okCode,okBody
+  await route.handler({url:route.path,method:'GET'},{writeHead(c){okCode=c},end(v){okBody=JSON.parse(v)}},{principal:{kind:'owner'}})
+  assert.equal(okCode,200);assert.equal(okBody.ready,true)
+ }finally{await f.dispose();await rm(dir,{recursive:true,force:true})}
+})
