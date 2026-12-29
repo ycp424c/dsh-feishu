@@ -1,5 +1,5 @@
-import type { Application } from 'dsh-feishu/contracts'
-export { contractVersion } from 'dsh-feishu/contracts'
+import type { Application } from './contracts/index.js'
+export { contractVersion } from './contracts/index.js'
 export const baseVersion: string
 export const name: string
 export const inject: string[]

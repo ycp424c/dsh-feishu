@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.8 — 2026-12-29
+
+- Publish the scoped integration package as `@ycp424c/dsh-feishu` alongside GitHub Release attachments.
 
 - Default orchestrated frontdesk to `low` reasoning effort and workers to `max` when supported, add two-stage delegation reply (`orchestrator_begin_delegation`), stop redundant trailing worker `send_message` before native settlement, and reinforce frontdesk delegation and explicit attachment handoff guards.
 - Enable `update_multi: true` on Feishu approval cards so `im.v1.message.patch` updates settled cards in place, and verify the patch response code with non-sensitive failure auditing.

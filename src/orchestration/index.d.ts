@@ -1,4 +1,4 @@
-import type { ConversationBackend, ConversationDependencies, ConversationMessage, ConversationState } from 'dsh-feishu/contracts'
+import type { ConversationBackend, ConversationDependencies, ConversationMessage, ConversationState } from '../contracts/index.js'
 
 export interface OrchestrationOptions {
   maxActive?: number

@@ -110,6 +110,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: 制作 npm 公共包并预检
+        run: |
+          python3 scripts/pack-npm.py
+          cd dist/npm
+          npm publish ./*.tgz --dry-run --ignore-scripts --access public --tag next
+          sha256sum *.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-package
+          path: dist/npm/
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: 发布 GitHub Release
     needs: package
@@ -136,3 +149,43 @@ jobs:
             --verify-tag --draft --title "$RELEASE_TAG" --generate-notes \
             --prerelease="$prerelease"
           gh release edit "$RELEASE_TAG" --draft=false
+
+  npm:
+    name: 发布到 npm
+    needs: publish
+    if: github.repository == 'ycp424c/dsh-feishu'
+    runs-on: ubuntu-22.04
+    environment: npm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.14.0
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: npm-package
+          path: dist
+      - name: 校验包名、版本和摘要
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          sha256sum --check SHA256SUMS
+          archive="ycp424c-dsh-feishu-${RELEASE_TAG#v}.tgz"
+          tar -xOzf "$archive" package/package.json | jq -e --arg tag "$RELEASE_TAG" '
+            .name == "@ycp424c/dsh-feishu" and ("v" + .version) == $tag and
+            (.private | not) and (.publishConfig == null)'
+          channel=latest
+          if [[ "$RELEASE_TAG" == *-* ]]; then channel=next; fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+        id: verify
+      - name: 发布已校验的 npm 包
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          CHANNEL: ${{ steps.verify.outputs.channel }}
+        run: npm publish ./dist/*.tgz --access public --tag "$CHANNEL" --ignore-scripts --provenance

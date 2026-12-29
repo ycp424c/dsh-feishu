@@ -27,7 +27,7 @@ python3 scripts/package-release.py
 
 The runtime install uses its committed lockfile and runs the pinned native packages' installation scripts. Do this on the target Linux platform; do not execute a copied Linux runtime on macOS. Do not replace this step with an unreviewed RC dependency resolution.
 
-`dist/release.json` identifies the resulting archive and SHA-256. There is no published npm package or downloadable binary release implied by this source repository. `package.json` remains private to prevent accidental npm publication.
+`dist/release.json` identifies the resulting archive and SHA-256. The source manifest stays private. The [release workflow](docs/releases.md) publishes the integration package as `@ycp424c/dsh-feishu` on npm, with prereleases under `next`. Install the matching DSH peers separately.
 
 ## Configure and install
 

@@ -27,7 +27,7 @@ python3 scripts/package-release.py
 
 runtime 安装使用完整锁文件，并执行固定原生依赖的安装脚本，需在 Linux 运行。不要在 macOS 执行 Linux runtime，也不要只固定 CLI 后重新解析其 RC 依赖。
 
-`dist/release.json` 给出本地构建包和 SHA-256。此源码仓库不代表已发布 npm 包或二进制附件；`private: true` 用于避免误发 npm。
+`dist/release.json` 给出本地构建包和 SHA-256。源码保留 `private: true` 防止误发。发布流水线使用 npm 包名 `@ycp424c/dsh-feishu`，预发布版本使用 `next` 标签。
 
 维护者可通过版本标签触发 GitHub Actions，发布供其他项目集成的 npm 基座包与 SHA-256；具体见 [GitHub Actions 发布](docs/releases.md)。该基座包与上述包含完整 runtime 的独立部署包用途不同。
 
